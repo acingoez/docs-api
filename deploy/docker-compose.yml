@@ -1,0 +1,31 @@
+version: '3.9'
+
+volumes:
+  cockroach-db_certs:
+    external: true
+
+networks:
+  ahr-cockroach-network:
+    external: true
+  ahr-service-network:
+    external: true
+
+services:
+  app:
+    deploy:
+      replicas: $REPLICA_SET
+      rollback_config:
+        parallelism: 1
+      update_config:
+        parallelism: 1
+      placement:
+        constraints: [node.labels.node==1]
+    networks:
+      - ahr-service-network
+  db-init:
+    deploy:
+      replicas: 1
+      placement:
+        constraints: [node.labels.node==1]
+      restart_policy:
+        condition: on-failure

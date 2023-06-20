@@ -1,0 +1,180 @@
+variables:
+  PROD_BRANCH: 'main'
+  RELEASE_PREFIX: 'pre-'
+  API_IMAGE_NAME: $CI_REGISTRY_IMAGE/api
+  API_IMAGE_TAG: $CI_COMMIT_SHORT_SHA
+  API_IMAGE_ALIAS: 'stable'
+  DEPLOY_DIR: deploy/
+  LIVE:
+    value: 'false'
+    description: "Deploy to production and make live. Valid options: 'false', or 'true'"
+
+workflow:
+  rules:
+    - if: ($CI_PIPELINE_SOURCE == "merge_request_event") && ($CI_MERGE_REQUEST_SOURCE_BRANCH_NAME !~ /^hotfix-.*$/ || $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == $PROD_BRANCH)
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    - if: $CI_COMMIT_BRANCH == $PROD_BRANCH
+      variables:
+        RELEASE_PREFIX: 'v'
+    - if: $CI_PIPELINE_SOURCE == 'web' && '$CI_COMMIT_TAG'
+
+image: $CI_NODE_16
+
+.get_version: &get_version
+  - "export RELEASE_VERSION=$(cat package.json | grep version | head -1 | awk -F: '{ print $2 }' | sed 's/[\",]//g' | tr -d '[[:space:]]')"
+
+stages:
+  - prebuild
+  - build
+  - test
+  - release
+  - deploy
+
+pre_install:
+  stage: prebuild
+  except:
+    - tags
+  script:
+    - yarn install;
+  artifacts:
+    paths:
+      - node_modules/
+    expire_in: 30 min
+
+lint_check:
+  stage: prebuild
+  needs: [pre_install]
+  except:
+    - tags
+  script:
+    - yarn lint;
+
+pre_build_test:
+  stage: prebuild
+  needs: [pre_install]
+  except:
+    - tags
+  script:
+    - echo "Pre build test goes here...."
+
+build_app:
+  stage: build
+  needs: [pre_install, lint_check, pre_build_test]
+  services:
+    - name: $CI_DIND_20_10
+      alias: docker
+  except:
+    - tags
+  script:
+    - yarn build;
+    - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $CI_REGISTRY
+    - |
+      if [ $(docker manifest inspect $API_IMAGE_NAME:$API_IMAGE_TAG > /dev/null) ]
+      then
+        docker pull $API_IMAGE_NAME:$API_IMAGE_TAG
+      else
+        docker build -f Dockerfile --tag $API_IMAGE_NAME:$API_IMAGE_TAG .
+      fi
+    - docker push --all-tags $API_IMAGE_NAME
+
+api_test:
+  stage: test
+  needs: [pre_install, build_app]
+  except:
+    - tags
+  script:
+    - echo "Deployed test goes here...."
+
+release_version:
+  stage: release
+  image: $CI_RELEASE
+  needs: [api_test]
+  rules:
+    - if: ($CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == $PROD_BRANCH)
+      changes:
+        - package.json
+    - if: $CI_COMMIT_BRANCH == $PROD_BRANCH
+    - when: never
+  allow_failure: true
+  before_script:
+    - *get_version
+  script:
+    - release-cli create --name "Release $RELEASE_PREFIX$RELEASE_VERSION" --description "Release of AHR TradeIn API" --tag-name "${RELEASE_PREFIX}${RELEASE_VERSION}" --ref "$CI_COMMIT_SHA" --assets-link "{\"name\":\"Docker Image\",\"url\":\"https://${API_IMAGE_NAME}:${RELEASE_PREFIX}${RELEASE_VERSION}\",\"link_type\":\"other\"}"
+
+release_image:
+  stage: release
+  needs: [release_version]
+  services:
+    - name: $CI_DIND_20_10
+      alias: docker
+  rules:
+    - if: ($CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == $PROD_BRANCH)
+      changes:
+        - package.json
+    - if: $CI_COMMIT_BRANCH == $PROD_BRANCH
+    - when: never
+  before_script:
+    - *get_version
+  script:
+    - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $CI_REGISTRY
+    - docker pull $API_IMAGE_NAME:$API_IMAGE_TAG
+    - |
+      if [ ! -z "$API_IMAGE_ALIAS" ] && [ "$CI_COMMIT_BRANCH" == "$PROD_BRANCH" ]
+      then
+        for alias_name in $API_IMAGE_ALIAS
+        do
+          docker tag $API_IMAGE_NAME:$API_IMAGE_TAG $API_IMAGE_NAME:$alias_name
+        done
+      fi
+    - docker tag $API_IMAGE_NAME:$API_IMAGE_TAG $API_IMAGE_NAME:$RELEASE_PREFIX$RELEASE_VERSION
+    - docker push --all-tags $API_IMAGE_NAME
+
+.deploy_job:
+  image: $CI_DOCKER_20_10
+  stage: deploy
+  needs:
+    - job: api_test
+      optional: true
+    - job: release_image
+      optional: true
+  variables:
+    DEPLOY_DIR: ./deploy
+    REPLICA_SET: 1
+    API_PORT: "$DEPLOY_PORT"
+    COMPOSE_FILE: "docker-compose-base.yml"
+  script:
+    - echo "Deploying...."
+
+deploy_development:
+  extends: .deploy_job
+  environment:
+    name: development-cluster
+  rules:
+    - if: '$CI_COMMIT_TAG == null'
+
+deploy_staging:
+  extends: .deploy_job
+  resource_group: staging
+  environment:
+    name: staging-cluster
+  rules:
+    - if: $CI_COMMIT_BRANCH == $PROD_BRANCH
+      variables:
+        API_IMAGE_TAG: $RELEASE_PREFIX$RELEASE_VERSION
+    - if: '$CI_COMMIT_TAG'
+      variables:
+        API_IMAGE_TAG: $CI_COMMIT_TAG
+    - when: manual
+      allow_failure: true
+
+deploy_production:
+  extends: .deploy_job
+  resource_group: production
+  environment:
+    name: production-cluster
+  before_script:
+    - *get_version
+  variables:
+    API_IMAGE_TAG: $CI_COMMIT_TAG
+  rules:
+    - if: $LIVE == 'true' && '$CI_COMMIT_TAG' && $CI_COMMIT_TAG =~ /^v.*$/  

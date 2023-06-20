@@ -1,0 +1,28 @@
+version: '3.9'
+
+volumes:
+  cockroach-db_certs:
+    external: true
+
+networks:
+  ahr-cockroach-network:
+    external: true
+  ahr-service-network:
+    external: true
+
+services:
+  app:
+    extends:
+      file: deploy/docker-compose-base.yml
+      service: app
+    restart: always
+    volumes:
+      - .:/app
+    command: yarn start:dev
+    networks:
+      - ahr-service-network
+  db-init:
+    extends:
+      file: deploy/docker-compose-base.yml
+      service: db-init
+    restart: on-failure

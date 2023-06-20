@@ -1,0 +1,43 @@
+version: '3.9'
+
+volumes:
+  cockroach-db_certs:
+    external: true
+
+networks:
+  ahr-cockroach-network:
+    external: true
+  ahr-proxy-network:
+    external: true
+
+services:
+  app:
+    hostname: example-api
+    image: $API_IMAGE_NAME:$API_IMAGE_TAG
+    networks:
+      - ahr-cockroach-network
+      - ahr-proxy-network
+    ports:
+      - $API_PORT:3000
+    environment:
+      - DB_HOST=${DB_HOST:-lb}
+      - DB_PORT=${DB_PORT:-26257}
+      - DB_USERNAME=$DB_USERNAME
+      - DB_PASSWORD=$DB_PASSWORD
+      - DB_DATABASE=$DB_DATABASE
+      - DB_SSL_CA=/cockroach-certs/ca.crt
+      - DB_SCHEMA=$DB_SCHEMA
+      - API_PORT=$API_PORT
+
+    volumes:
+      - cockroach-db_certs:/cockroach-certs
+
+  db-init:
+    image: gitlab.autohaus-royal.de:5050/devops/base-images/cockroachdb:stable
+    networks:
+      - ahr-cockroach-network
+    environment:
+      - DB_HOST=${DB_HOST}
+    volumes:
+      - cockroach-db_certs:/cockroach-certs
+    command: sql --certs-dir=/cockroach-certs/client --host="${DB_HOST:-lb}" --execute="CREATE DATABASE IF NOT EXISTS $DB_DATABASE; CREATE USER IF NOT EXISTS $DB_USERNAME WITH PASSWORD '$DB_PASSWORD'; GRANT ALL ON DATABASE $DB_DATABASE TO $DB_USERNAME; use $DB_DATABASE; CREATE SCHEMA IF NOT EXISTS $DB_SCHEMA AUTHORIZATION $DB_USERNAME; REVOKE ALL ON DATABASE $DB_DATABASE FROM PUBLIC;"
