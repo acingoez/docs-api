@@ -7,8 +7,6 @@ volumes:
 networks:
   ahr-cockroach-network:
     external: true
-  ahr-proxy-network:
-    external: true
 
 services:
   app:
@@ -16,7 +14,6 @@ services:
     image: $API_IMAGE_NAME:$API_IMAGE_TAG
     networks:
       - ahr-cockroach-network
-      - ahr-proxy-network
     ports:
       - $API_PORT:3000
     environment:
