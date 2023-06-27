@@ -28,6 +28,8 @@ services:
       - DB_SSL_CA=/cockroach-certs/ca.crt
       - DB_SCHEMA=$DB_SCHEMA
       - API_PORT=$API_PORT
+      - SERVICE_TOKEN=$SERVICE_TOKEN
+
 
     volumes:
       - cockroach-db_certs:/cockroach-certs

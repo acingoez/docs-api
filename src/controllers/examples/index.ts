@@ -1,3 +1,3 @@
-import VehiclesController from '@/controllers/examples/examples.controller';
+import examplesController from '@/controllers/examples/examples.controller';
 
-export default VehiclesController;
+export default examplesController;
