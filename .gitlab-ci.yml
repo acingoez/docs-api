@@ -99,7 +99,7 @@ release_version:
   before_script:
     - *get_version
   script:
-    - release-cli create --name "Release $RELEASE_PREFIX$RELEASE_VERSION" --description "Release of AHR TradeIn API" --tag-name "${RELEASE_PREFIX}${RELEASE_VERSION}" --ref "$CI_COMMIT_SHA" --assets-link "{\"name\":\"Docker Image\",\"url\":\"https://${API_IMAGE_NAME}:${RELEASE_PREFIX}${RELEASE_VERSION}\",\"link_type\":\"other\"}"
+    - release-cli create --name "Release $RELEASE_PREFIX$RELEASE_VERSION" --description "Release of AHR API" --tag-name "${RELEASE_PREFIX}${RELEASE_VERSION}" --ref "$CI_COMMIT_SHA" --assets-link "{\"name\":\"Docker Image\",\"url\":\"https://${API_IMAGE_NAME}:${RELEASE_PREFIX}${RELEASE_VERSION}\",\"link_type\":\"other\"}"
 
 release_image:
   stage: release
@@ -142,8 +142,9 @@ release_image:
     REPLICA_SET: 1
     API_PORT: "$DEPLOY_PORT"
     COMPOSE_FILE: "docker-compose-base.yml"
+    STACK_VERIFY_SERVICE: "app"
   script:
-    - echo "Deploying...."
+    - echo "Deploying [$API_IMAGE_TAG]...."
 
 deploy_development:
   extends: .deploy_job
@@ -157,6 +158,8 @@ deploy_staging:
   resource_group: staging
   environment:
     name: staging-cluster
+  before_script:
+    - *get_version
   rules:
     - if: $CI_COMMIT_BRANCH == $PROD_BRANCH
       variables:

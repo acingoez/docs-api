@@ -26,8 +26,6 @@ services:
       - DB_SCHEMA=$DB_SCHEMA
       - API_PORT=$API_PORT
       - SERVICE_TOKEN=$SERVICE_TOKEN
-
-
     volumes:
       - cockroach-db_certs:/cockroach-certs
 
