@@ -1,73 +1,110 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="200" alt="Nest Logo" /></a>
-</p>
-
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
-
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://coveralls.io/github/nestjs/nest?branch=master" target="_blank"><img src="https://coveralls.io/repos/github/nestjs/nest/badge.svg?branch=master#9" alt="Coverage" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+![build status](https://gitlab.autohaus-royal.de/development/<project_name>/badges/main/pipeline.svg?ignore_skipped=true)
 
 ## Description
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
+API for <Project Name>
 
-## Installation
+## Pre-requisite
 
-```bash
-$ yarn install
-```
+1. [<Project Name> Project](https://gitlab.autohaus-royal.de/development/<project_name>)
+
+## Setup
+
+1. Make copy of **.env.example** and rename to **.env**
+2. You can change parameters of environment variables (optional)
+3. Ensure proper docker setup
+    ```bash
+    # check docker swarm
+    docker node ls
+
+    # if docker swarm not initialized
+    docker swarm init
+
+    # check db network exists
+    docker network ls --filter name=ahr-service-network --filter scope=swarm --filter driver=overlay
+
+    # create network of not found
+    docker network create --driver=overlay --scope=swarm --attachable ahr-service-network
+    ```
+4. Run following commands in Terminal to prepare project
+
+    ```bash
+    # Install packages
+    yarn install
+
+    # Install hooks
+    yarn prepare
+
+    # Build dist (required for migration)
+    yarn build
+    # OR
+    docker exec -it <project_name>-app-1 build
+    ```
+
+5. Running Project
+    ```bash
+    # Start docker to setup database
+    docker compose -p <project_name> up -d
+    ```
+    > NOTE: You can also use starting in production mode (look below)
+
+6. Database Migration
+    ```bash
+    # Run migrations
+    yarn typeorm:run-migrations
+    # OR
+    docker exec -it <project_name>-app-1 yarn typeorm:run-migrations
+    ```
 
 ## Running the app
 
+### Development environment with Docker
+
 ```bash
-# development
-$ yarn run start
-
-# watch mode
-$ yarn run start:dev
-
-# production mode
-$ yarn run start:prod
+docker compose -p <project_name> up -d
 ```
+
+### Development environment without Docker
+```bash
+yarn run start:dev
+```
+
+### Production environment locally
+```bash
+env $(cat .env | grep ^[A-Z] | xargs) docker stack deploy --with-registry-auth -c deploy/docker-compose-base.yml -c docker-compose-stack.yml <project_name>
+```
+
+## Migration
+1. Generate Migration
+    ```bash
+    # Run migrations
+    yarn build
+    yarn typeorm:generate-migration <Name>
+    # OR
+    docker exec -it <project_name>-app-1 yarn build
+    docker exec -it <project_name>-app-1 yarn typeorm:generate-migration <Name>
+    ```
+
+## Linter
+1. Check linter
+    ```bash
+    yarn run lint
+    ```
+2. Linter autofix
+    ```bash
+    yarn run lint:fix
+    ```
 
 ## Test
-
-```bash
-# unit tests
-$ yarn run test
-
-# e2e tests
-$ yarn run test:e2e
-
-# test coverage
-$ yarn run test:cov
-```
-
-## Support
-
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
-
-## Stay in touch
-
-- Author - [Kamil Myśliwiec](https://kamilmysliwiec.com)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
-
-## License
-
-Nest is [MIT licensed](LICENSE).
+1. Unit Tests
+    ```bash
+    yarn run test
+    ```
+2. E2E Test
+    ```bash
+    yarn run test:e2e
+    ```
+3. Test Coverage
+    ```bash
+    yarn run test:cov
+    ```
