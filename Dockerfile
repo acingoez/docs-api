@@ -1,4 +1,4 @@
-FROM gitlab.autohaus-royal.de:5050/devops/base-images/node:pre-16-alpine-3.17
+FROM gitlab.autohaus-royal.de:5050/devops/base-images/node:16-alpine-3.17
 
 WORKDIR /app
 
