@@ -1,4 +1,7 @@
-import { Entity } from 'typeorm';
+import { Entity, PrimaryGeneratedColumn } from 'typeorm';
 
 @Entity('examples')
-export default class Example {}
+export default class Example {
+  @PrimaryGeneratedColumn('uuid')
+  id: string;
+}
